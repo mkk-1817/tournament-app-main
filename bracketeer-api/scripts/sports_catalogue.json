@@ -1,0 +1,62 @@
+[
+  {
+    "key": "foosball", "name": "Foosball", "icon": "\u26bd", "team_size": 2, "default_format": "round_robin",
+    "scoring": {"unit": "goals", "mode": "single", "target_score": 10, "allow_draw": false,
+      "points_win": 3, "points_draw": 1, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "cricket", "name": "Cricket", "icon": "\ud83c\udfcf", "team_size": 11, "default_format": "groups_knockout",
+    "scoring": {"unit": "runs", "mode": "single", "allow_draw": true,
+      "points_win": 2, "points_draw": 1, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "pickleball", "name": "Pickleball", "icon": "\ud83c\udfd3", "team_size": 2, "default_format": "single_elimination",
+    "scoring": {"unit": "points", "mode": "sets", "sets_to_win": 2, "target_score": 11, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "badminton", "name": "Badminton", "icon": "\ud83c\udff8", "team_size": 2, "default_format": "single_elimination",
+    "scoring": {"unit": "points", "mode": "sets", "sets_to_win": 2, "target_score": 21, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "table_tennis", "name": "Table tennis", "icon": "\ud83c\udfd3", "team_size": 1, "default_format": "swiss",
+    "scoring": {"unit": "points", "mode": "sets", "sets_to_win": 3, "target_score": 11, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "tennis", "name": "Tennis", "icon": "\ud83c\udfbe", "team_size": 1, "default_format": "single_elimination",
+    "scoring": {"unit": "games", "mode": "sets", "sets_to_win": 2, "target_score": 6, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "football", "name": "Football", "icon": "\u26bd", "team_size": 5, "default_format": "groups_knockout",
+    "scoring": {"unit": "goals", "mode": "single", "allow_draw": true,
+      "points_win": 3, "points_draw": 1, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "basketball", "name": "Basketball", "icon": "\ud83c\udfc0", "team_size": 5, "default_format": "round_robin",
+    "scoring": {"unit": "points", "mode": "single", "allow_draw": false,
+      "points_win": 2, "points_draw": 0, "points_loss": 1, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "volleyball", "name": "Volleyball", "icon": "\ud83c\udfd0", "team_size": 6, "default_format": "round_robin",
+    "scoring": {"unit": "points", "mode": "sets", "sets_to_win": 3, "target_score": 25, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "chess", "name": "Chess", "icon": "\u265f\ufe0f", "team_size": 1, "default_format": "swiss",
+    "scoring": {"unit": "points", "mode": "single", "allow_draw": true,
+      "points_win": 2, "points_draw": 1, "points_loss": 0, "tiebreakers": ["points", "wins", "diff"]}
+  },
+  {
+    "key": "carrom", "name": "Carrom", "icon": "\ud83d\udd34", "team_size": 2, "default_format": "double_elimination",
+    "scoring": {"unit": "points", "mode": "sets", "sets_to_win": 2, "target_score": 25, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  },
+  {
+    "key": "esports", "name": "Esports", "icon": "\ud83c\udfae", "team_size": 5, "default_format": "double_elimination",
+    "scoring": {"unit": "maps", "mode": "sets", "sets_to_win": 2, "allow_draw": false,
+      "points_win": 3, "points_draw": 0, "points_loss": 0, "tiebreakers": ["points", "diff", "scored", "wins"]}
+  }
+]

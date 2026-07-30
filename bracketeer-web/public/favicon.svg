@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Bracketeer">
+  <rect width="32" height="32" rx="6" fill="#12172A" />
+  <g stroke="#FFFFFF" stroke-width="2" stroke-linecap="square" fill="none">
+    <path d="M7 8h5v7h5" />
+    <path d="M7 24h5v-7h5" />
+    <path d="M17 15.5h8" />
+  </g>
+  <circle cx="25" cy="15.5" r="2.5" fill="#2A3AE0" />
+</svg>

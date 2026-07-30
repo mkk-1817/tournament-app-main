@@ -1,0 +1,30 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: bracketeer-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./scripts/init_mongo.js:/docker-entrypoint-initdb.d/init_mongo.js:ro
+    environment:
+      MONGO_INITDB_DATABASE: bracketeer
+
+  api:
+    build: .
+    container_name: bracketeer-api
+    depends_on:
+      - mongo
+    ports:
+      - "8000:8000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: bracketeer
+      JWT_SECRET: dev-secret-change-me
+      CORS_ORIGINS: http://localhost:3000
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/srv
+
+volumes:
+  mongo_data:

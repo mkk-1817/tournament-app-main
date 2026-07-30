@@ -1,0 +1,136 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #12172a;
+  --muted: #6b7288;
+  --paper: #edeff4;
+  --surface: #ffffff;
+  --line: #d8dce7;
+  --mark: #2a3ae0;
+  --live: #0b8f8f;
+  --loss: #e2444a;
+  --hold: #f2a03d;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body), system-ui, sans-serif;
+    /* faint court markings: two hairlines that never move */
+    background-image: linear-gradient(var(--line) 1px, transparent 1px);
+    background-size: 100% 96px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--mark);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.18em] text-muted;
+  }
+
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition;
+  }
+
+  .btn-primary {
+    border-color: var(--mark);
+    background-color: var(--mark);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.08);
+  }
+
+  .btn-ghost {
+    @apply border-line bg-surface text-ink;
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--ink);
+  }
+
+  .btn-danger {
+    @apply border-line bg-surface;
+    color: var(--loss);
+  }
+
+  .btn-danger:hover {
+    border-color: var(--loss);
+  }
+
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .field {
+    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted;
+  }
+
+  .field:focus {
+    border-color: var(--mark);
+    outline: none;
+  }
+
+  .label {
+    @apply mb-1 block font-mono text-[11px] uppercase tracking-[0.14em] text-muted;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.12em];
+  }
+
+  /* the signature element: one fixture, read left to right */
+  .strip {
+    @apply relative flex items-stretch gap-3 border-b border-line bg-surface pl-4 pr-3 transition;
+    border-left: 4px solid var(--line);
+  }
+
+  .strip:hover {
+    background-color: #f7f8fb;
+  }
+
+  .strip-score {
+    @apply grid h-8 w-8 place-items-center rounded font-mono text-sm font-bold tabular-nums;
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+
+  .strip-score[data-win="true"] {
+    background-color: var(--ink);
+    color: #fff;
+  }
+
+  .board-head {
+    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

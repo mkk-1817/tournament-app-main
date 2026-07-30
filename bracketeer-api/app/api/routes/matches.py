@@ -1,0 +1,181 @@
+from bson import ObjectId
+from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import Field
+
+from app.core.deps import CurrentUser
+from app.db import mongo
+from app.models.common import (
+    ApiModel,
+    MatchStatus,
+    Stage,
+    TournamentFormat,
+    TournamentStatus,
+    now,
+    serialize,
+    to_object_id,
+)
+from app.models.match import MatchOut, MatchSchedule, ScoreSubmit
+from app.services import progression, tournaments as service
+from app.services.scoring import ScoringError, resolve_result
+
+router = APIRouter(prefix="/matches", tags=["matches"])
+
+OPEN_STATUSES = {MatchStatus.pending.value, MatchStatus.scheduled.value, MatchStatus.live.value}
+
+
+class ManualMatch(ApiModel):
+    tournament_id: str
+    home_participant_id: str
+    away_participant_id: str
+    round: int = Field(default=1, ge=1)
+    round_name: str = "Challenge"
+    stage: Stage = Stage.league
+    court: str | None = None
+
+
+async def load(match_id: str) -> dict:
+    document = await mongo.matches().find_one({"_id": to_object_id(match_id, "match id")})
+    if not document:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No match with that id")
+    return document
+
+
+async def refresh_tournament_status(tournament_id: ObjectId) -> None:
+    tournament = await mongo.tournaments().find_one({"_id": tournament_id})
+    if not tournament:
+        return
+    open_count = await mongo.matches().count_documents(
+        {"tournament_id": tournament_id, "status": {"$in": list(OPEN_STATUSES)}}
+    )
+    played_rounds = 0
+    if tournament["format"] == TournamentFormat.swiss.value:
+        last = await mongo.matches().find({"tournament_id": tournament_id}).sort("round", -1).to_list(1)
+        played_rounds = last[0]["round"] if last else 0
+
+    finished = open_count == 0
+    if tournament["format"] == TournamentFormat.swiss.value:
+        finished = finished and played_rounds >= tournament["config"].get("swiss_rounds", 5)
+    if tournament["format"] == TournamentFormat.ladder.value:
+        finished = False
+
+    new_status = TournamentStatus.completed.value if finished else TournamentStatus.in_progress.value
+    if tournament["status"] != new_status:
+        await mongo.tournaments().update_one(
+            {"_id": tournament_id}, {"$set": {"status": new_status, "updated_at": now()}}
+        )
+
+
+@router.get("", response_model=list[MatchOut])
+async def list_matches(
+    tournament: str | None = Query(default=None, description="Tournament id"),
+    participant: str | None = Query(default=None),
+    match_status: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=200, le=1000),
+) -> list[MatchOut]:
+    query: dict = {}
+    if tournament:
+        query["tournament_id"] = to_object_id(tournament, "tournament id")
+    if match_status:
+        query["status"] = match_status
+    if participant:
+        query["$or"] = [
+            {"home.participant_id": participant},
+            {"away.participant_id": participant},
+        ]
+    documents = await mongo.matches().find(query).sort([("scheduled_at", 1), ("round", 1), ("slot", 1)]).to_list(limit)
+    return [MatchOut(**serialize(d)) for d in documents]
+
+
+@router.get("/{match_id}", response_model=MatchOut)
+async def get_match(match_id: str) -> MatchOut:
+    return MatchOut(**serialize(await load(match_id)))
+
+
+@router.post("/{match_id}/score", response_model=MatchOut)
+async def submit_score(match_id: str, payload: ScoreSubmit, _: CurrentUser) -> MatchOut:
+    match = await load(match_id)
+    home_id = (match.get("home") or {}).get("participant_id")
+    away_id = (match.get("away") or {}).get("participant_id")
+    if not home_id or not away_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Both sides need to be decided before a score can go in"
+        )
+
+    tournament = await mongo.tournaments().find_one({"_id": match["tournament_id"]})
+    profile = await service.sport_profile(tournament["sport_key"]) if tournament else None
+
+    try:
+        result = resolve_result(payload.model_dump(), home_id, away_id, profile)
+    except ScoringError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+    result["updated_at"] = now()
+    result["completed_at"] = now() if result["status"] in {
+        MatchStatus.completed.value, MatchStatus.walkover.value
+    } else None
+
+    updated = await mongo.matches().find_one_and_update(
+        {"_id": match["_id"]}, {"$set": result}, return_document=True
+    )
+    if updated["status"] in {MatchStatus.completed.value, MatchStatus.walkover.value}:
+        await progression.advance(mongo.matches(), updated)
+    await refresh_tournament_status(match["tournament_id"])
+    return MatchOut(**serialize(updated))
+
+
+@router.patch("/{match_id}", response_model=MatchOut)
+async def reschedule(match_id: str, payload: MatchSchedule, _: CurrentUser) -> MatchOut:
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nothing to update")
+    changes["updated_at"] = now()
+    document = await mongo.matches().find_one_and_update(
+        {"_id": to_object_id(match_id, "match id")}, {"$set": changes}, return_document=True
+    )
+    if not document:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No match with that id")
+    return MatchOut(**serialize(document))
+
+
+@router.post("", response_model=MatchOut, status_code=status.HTTP_201_CREATED)
+async def create_match(payload: ManualMatch, _: CurrentUser) -> MatchOut:
+    """Add a one-off fixture: ladder challenges, friendlies, replays."""
+    tournament = await mongo.tournaments().find_one({"_id": to_object_id(payload.tournament_id, "tournament id")})
+    if not tournament:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No tournament with that id")
+
+    index = {p["pid"]: p for p in tournament.get("participants", [])}
+    for pid in (payload.home_participant_id, payload.away_participant_id):
+        if pid not in index:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{pid} is not entered in this tournament")
+
+    slot = await mongo.matches().count_documents(
+        {"tournament_id": tournament["_id"], "round": payload.round}
+    ) + 1
+    document = {
+        "tournament_id": tournament["_id"],
+        "stage": payload.stage.value,
+        "group": None,
+        "round": payload.round,
+        "round_name": payload.round_name,
+        "slot": slot,
+        "home": {"participant_id": payload.home_participant_id,
+                 "name": index[payload.home_participant_id]["name"], "source": None, "seed": None},
+        "away": {"participant_id": payload.away_participant_id,
+                 "name": index[payload.away_participant_id]["name"], "source": None, "seed": None},
+        "status": MatchStatus.scheduled.value,
+        "home_score": None, "away_score": None, "sets": [], "winner_id": None, "loser_id": None,
+        "is_draw": False, "detail": {}, "court": payload.court, "scheduled_at": None,
+        "completed_at": None, "next_match_id": None, "next_slot": None,
+        "loser_next_match_id": None, "loser_next_slot": None,
+        "created_at": now(), "updated_at": now(),
+    }
+    result = await mongo.matches().insert_one(document)
+    document["_id"] = result.inserted_id
+    await refresh_tournament_status(tournament["_id"])
+    return MatchOut(**serialize(document))
+
+
+@router.delete("/{match_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_match(match_id: str, _: CurrentUser) -> None:
+    await mongo.matches().delete_one({"_id": to_object_id(match_id, "match id")})
