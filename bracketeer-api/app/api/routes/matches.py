@@ -154,7 +154,7 @@ async def create_match(payload: ManualMatch, _: CurrentUser) -> MatchOut:
     ) + 1
     document = {
         "tournament_id": tournament["_id"],
-        "stage": payload.stage.value,
+        "stage": payload.stage,
         "group": None,
         "round": payload.round,
         "round_name": payload.round_name,
