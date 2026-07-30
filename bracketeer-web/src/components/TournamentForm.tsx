@@ -20,6 +20,7 @@ export function TournamentForm({
   const [state, formAction, pending] = useActionState<FormState, FormData>(createTournament, {});
   const [sportKey, setSportKey] = useState(sports[0]?.key ?? "");
   const [format, setFormat] = useState<TournamentFormat>(sports[0]?.default_format ?? "round_robin");
+  const [teamSize, setTeamSize] = useState<number>(sports[0]?.team_size ?? 1);
   const [entryType, setEntryType] = useState<"team" | "player">("team");
   const [entries, setEntries] = useState<Participant[]>([]);
   const [guest, setGuest] = useState("");
@@ -55,7 +56,10 @@ export function TournamentForm({
     setSportKey(key);
     setEntries([]);
     const next = sports.find((item) => item.key === key);
-    if (next) setFormat(next.default_format);
+    if (next) {
+      setFormat(next.default_format);
+      setTeamSize(next.team_size ?? 1);
+    }
   }
 
   const needsGroups = format === "groups_knockout";
@@ -154,6 +158,18 @@ export function TournamentForm({
                 <input type="number" name="swiss_rounds" min={1} max={20} defaultValue={5} className="field" />
               </label>
             ) : null}
+            <label className="block">
+              <span className="label">Team size (players per side)</span>
+              <input
+                type="number"
+                name="team_size"
+                min={1}
+                max={100}
+                value={teamSize}
+                onChange={(event) => setTeamSize(Number(event.target.value) || 1)}
+                className="field"
+              />
+            </label>
             <label className="block">
               <span className="label">Draw order</span>
               <select name="seeding" className="field" defaultValue="as_entered">

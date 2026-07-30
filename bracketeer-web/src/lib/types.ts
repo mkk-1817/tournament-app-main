@@ -70,6 +70,7 @@ export type TournamentConfig = {
   third_place_match: boolean;
   best_of: number;
   seeding: "as_entered" | "random" | "seeded";
+  team_size?: number | null;
   points_win?: number | null;
   points_draw?: number | null;
   points_loss?: number | null;

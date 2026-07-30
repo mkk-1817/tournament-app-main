@@ -1,4 +1,6 @@
+# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, HTTPException, status
+# pyrefly: ignore [missing-import]
 from pymongo.errors import DuplicateKeyError
 
 from app.core.deps import CurrentUser
@@ -34,7 +36,8 @@ async def register(payload: UserCreate) -> TokenResponse:
 
     document["_id"] = result.inserted_id
     user = UserOut(**serialize(document))
-    return TokenResponse(access_token=create_access_token(user.id, user.role.value), user=user)
+    role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
+    return TokenResponse(access_token=create_access_token(user.id, role_str), user=user)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -43,7 +46,8 @@ async def login(payload: LoginRequest) -> TokenResponse:
     if not document or not verify_password(payload.password, document.get("password_hash", "")):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That email and password do not match")
     user = UserOut(**serialize(document))
-    return TokenResponse(access_token=create_access_token(user.id, user.role.value), user=user)
+    role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
+    return TokenResponse(access_token=create_access_token(user.id, role_str), user=user)
 
 
 @router.get("/me", response_model=UserOut)

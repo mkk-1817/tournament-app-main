@@ -29,6 +29,7 @@ class TournamentConfig(ApiModel):
     third_place_match: bool = False
     best_of: int = Field(default=1, ge=1, le=9)
     seeding: str = Field(default="as_entered", pattern="^(as_entered|random|seeded)$")
+    team_size: int | None = Field(default=None, ge=1, le=100, description="Players per team or side")
     # league table points, when unset the sport's profile is used
     points_win: int | None = None
     points_draw: int | None = None

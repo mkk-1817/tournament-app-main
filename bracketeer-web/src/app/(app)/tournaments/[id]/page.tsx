@@ -81,6 +81,7 @@ export default async function TournamentPage({
               {formatDay(tournament.starts_at)}
               {tournament.venue ? ` · ${tournament.venue}` : ""} ·{" "}
               {tournament.participants.length} {tournament.participant_type}s entered
+              {tournament.config?.team_size ? ` (${tournament.config.team_size} per side)` : ""}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">

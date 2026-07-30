@@ -76,10 +76,14 @@ async def list_tournaments(
 
 @router.post("", response_model=TournamentOut, status_code=status.HTTP_201_CREATED)
 async def create_tournament(payload: TournamentCreate, user: CurrentUser) -> TournamentOut:
-    if not await mongo.sports().find_one({"key": payload.sport_key}):
+    sport = await mongo.sports().find_one({"key": payload.sport_key})
+    if not sport:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"No sport called {payload.sport_key}")
 
     document = payload.model_dump()
+    if document.get("config", {}).get("team_size") is None:
+        document["config"]["team_size"] = sport.get("team_size", 1)
+
     document["participants"] = service.assign_pids(document.get("participants", []))
     document["slug"] = await unique_slug(payload.name)
     document["status"] = TournamentStatus.draft.value

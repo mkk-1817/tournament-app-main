@@ -87,6 +87,7 @@ export async function createTournament(_: FormState, data: FormData): Promise<Fo
           third_place_match: data.get("third_place_match") === "on",
           best_of: number(data, "best_of", 1),
           seeding: text(data, "seeding") || "as_entered",
+          team_size: number(data, "team_size", 1),
           courts: number(data, "courts", 1),
           match_minutes: number(data, "match_minutes", 30),
         },
