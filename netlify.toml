@@ -1,0 +1,7 @@
+[build]
+  base = "bracketeer-web"
+  command = "npm run build"
+  publish = "bracketeer-web/.next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
