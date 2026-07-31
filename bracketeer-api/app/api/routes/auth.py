@@ -1,9 +1,8 @@
-# pyrefly: ignore [missing-import]
-from fastapi import APIRouter, HTTPException, status
-# pyrefly: ignore [missing-import]
+from fastapi import APIRouter, HTTPException, Request, status
 from pymongo.errors import DuplicateKeyError
 
 from app.core.deps import CurrentUser
+from app.core.limiter import limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db import mongo
 from app.models.common import Role, now, serialize
@@ -19,7 +18,8 @@ def avatar_color(seed: str) -> str:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(payload: UserCreate) -> TokenResponse:
+@limiter.limit("10/minute")
+async def register(request: Request, payload: UserCreate) -> TokenResponse:
     document = {
         "name": payload.name.strip(),
         "email": payload.email.lower(),
@@ -41,7 +41,8 @@ async def register(payload: UserCreate) -> TokenResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest) -> TokenResponse:
+@limiter.limit("10/minute")
+async def login(request: Request, payload: LoginRequest) -> TokenResponse:
     document = await mongo.users().find_one({"email": payload.email.lower()})
     if not document or not verify_password(payload.password, document.get("password_hash", "")):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That email and password do not match")

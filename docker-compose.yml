@@ -1,0 +1,49 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: bracketeer-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: bracketeer
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./bracketeer-api
+      dockerfile: Dockerfile
+    container_name: bracketeer-api
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: bracketeer
+      JWT_SECRET: dev-secret-change-in-production-only
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    volumes:
+      - ./bracketeer-api:/srv
+
+  web:
+    build:
+      context: ./bracketeer-web
+      dockerfile: Dockerfile
+    container_name: bracketeer-web
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
+      NEXT_PUBLIC_WS_BASE: ws://localhost:8000/api/v1
+
+volumes:
+  mongo_data:

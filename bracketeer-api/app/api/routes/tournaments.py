@@ -61,6 +61,7 @@ async def list_tournaments(
     sport: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     q: str | None = Query(default=None),
+    skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, le=200),
 ) -> list[TournamentOut]:
     query: dict = {}
@@ -70,7 +71,7 @@ async def list_tournaments(
         query["status"] = status_filter
     if q:
         query["name"] = {"$regex": q, "$options": "i"}
-    documents = await mongo.tournaments().find(query).sort("created_at", -1).to_list(limit)
+    documents = await mongo.tournaments().find(query).sort("created_at", -1).skip(skip).to_list(limit)
     return [TournamentOut(**serialize(d)) for d in documents]
 
 

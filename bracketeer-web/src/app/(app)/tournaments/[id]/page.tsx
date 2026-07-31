@@ -206,6 +206,7 @@ export default async function TournamentPage({
               .filter((match) => KNOCKOUT_STAGES.includes(match.stage))
               .map((match) => [match.id, scoreAction(match)]),
           )}
+          tournamentId={tournament.id}
         />
       ) : null}
 

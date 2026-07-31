@@ -2,6 +2,7 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field
 
+from app.api.routes.ws import ws_manager
 from app.core.deps import CurrentUser
 from app.db import mongo
 from app.models.common import (
@@ -70,6 +71,7 @@ async def list_matches(
     tournament: str | None = Query(default=None, description="Tournament id"),
     participant: str | None = Query(default=None),
     match_status: str | None = Query(default=None, alias="status"),
+    skip: int = Query(default=0, ge=0),
     limit: int = Query(default=200, le=1000),
 ) -> list[MatchOut]:
     query: dict = {}
@@ -82,7 +84,13 @@ async def list_matches(
             {"home.participant_id": participant},
             {"away.participant_id": participant},
         ]
-    documents = await mongo.matches().find(query).sort([("scheduled_at", 1), ("round", 1), ("slot", 1)]).to_list(limit)
+    documents = (
+        await mongo.matches()
+        .find(query)
+        .sort([("scheduled_at", 1), ("round", 1), ("slot", 1)])
+        .skip(skip)
+        .to_list(limit)
+    )
     return [MatchOut(**serialize(d)) for d in documents]
 
 
@@ -120,7 +128,15 @@ async def submit_score(match_id: str, payload: ScoreSubmit, _: CurrentUser) -> M
     if updated["status"] in {MatchStatus.completed.value, MatchStatus.walkover.value}:
         await progression.advance(mongo.matches(), updated)
     await refresh_tournament_status(match["tournament_id"])
-    return MatchOut(**serialize(updated))
+
+    # Broadcast real-time update over WebSocket
+    out_serialized = serialize(updated)
+    await ws_manager.broadcast(
+        str(match["tournament_id"]),
+        {"event": "match_updated", "match": out_serialized},
+    )
+
+    return MatchOut(**out_serialized)
 
 
 @router.patch("/{match_id}", response_model=MatchOut)
@@ -134,7 +150,13 @@ async def reschedule(match_id: str, payload: MatchSchedule, _: CurrentUser) -> M
     )
     if not document:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No match with that id")
-    return MatchOut(**serialize(document))
+
+    out_serialized = serialize(document)
+    await ws_manager.broadcast(
+        str(document["tournament_id"]),
+        {"event": "match_updated", "match": out_serialized},
+    )
+    return MatchOut(**out_serialized)
 
 
 @router.post("", response_model=MatchOut, status_code=status.HTTP_201_CREATED)
@@ -173,9 +195,21 @@ async def create_match(payload: ManualMatch, _: CurrentUser) -> MatchOut:
     result = await mongo.matches().insert_one(document)
     document["_id"] = result.inserted_id
     await refresh_tournament_status(tournament["_id"])
-    return MatchOut(**serialize(document))
+
+    out_serialized = serialize(document)
+    await ws_manager.broadcast(
+        str(tournament["_id"]),
+        {"event": "match_created", "match": out_serialized},
+    )
+    return MatchOut(**out_serialized)
 
 
 @router.delete("/{match_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_match(match_id: str, _: CurrentUser) -> None:
-    await mongo.matches().delete_one({"_id": to_object_id(match_id, "match id")})
+    match = await mongo.matches().find_one({"_id": to_object_id(match_id, "match id")})
+    if match:
+        await mongo.matches().delete_one({"_id": match["_id"]})
+        await ws_manager.broadcast(
+            str(match["tournament_id"]),
+            {"event": "match_deleted", "match_id": match_id},
+        )
