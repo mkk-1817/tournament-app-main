@@ -62,8 +62,23 @@ export async function signOut(): Promise<void> {
 }
 
 export async function createTournament(_: FormState, data: FormData): Promise<FormState> {
-  const participants: Participant[] = JSON.parse(text(data, "participants") || "[]");
-  const startsAt = text(data, "starts_at");
+  let participants: Participant[] = [];
+  try {
+    participants = JSON.parse(text(data, "participants") || "[]");
+  } catch {
+    return { error: "Invalid participant list submitted" };
+  }
+
+  const startsAtRaw = text(data, "starts_at");
+  let startsAtIso: string | null = null;
+  if (startsAtRaw) {
+    const parsed = new Date(startsAtRaw);
+    if (Number.isNaN(parsed.getTime())) {
+      return { error: "Invalid start date/time" };
+    }
+    startsAtIso = parsed.toISOString();
+  }
+
   let tournament: Tournament;
 
   try {
@@ -76,13 +91,13 @@ export async function createTournament(_: FormState, data: FormData): Promise<Fo
         participant_type: text(data, "participant_type") || "team",
         description: text(data, "description") || null,
         venue: text(data, "venue") || null,
-        starts_at: startsAt ? new Date(startsAt).toISOString() : null,
+        starts_at: startsAtIso,
         participants,
         config: {
           legs: number(data, "legs", 1),
           groups_count: number(data, "groups_count", 2),
           advance_per_group: number(data, "advance_per_group", 2),
-          knockout_format: "single_elimination",
+          knockout_format: text(data, "knockout_format") || "single_elimination",
           swiss_rounds: number(data, "swiss_rounds", 5),
           third_place_match: data.get("third_place_match") === "on",
           best_of: number(data, "best_of", 1),
@@ -222,12 +237,167 @@ export async function createTeam(_: FormState, data: FormData): Promise<FormStat
 }
 
 export async function deleteTeam(teamId: string): Promise<void> {
-  await api(`/teams/${teamId}`, { method: "DELETE" });
+  try {
+    await api(`/teams/${teamId}`, { method: "DELETE" });
+  } catch (error) {
+    const message = error instanceof ApiError ? error.message : "Could not delete team";
+    redirect(`/teams?notice=${encodeURIComponent(message)}`);
+  }
   revalidatePath("/teams");
 }
 
+export async function updateTeam(teamId: string, _: FormState, data: FormData): Promise<FormState> {
+  try {
+    await api(`/teams/${teamId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: text(data, "name") || undefined,
+        color: text(data, "color") || null,
+        home_venue: text(data, "home_venue") || null,
+        member_ids: data.getAll("member_ids").map(String),
+      }),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath("/teams");
+  return { message: "Team updated" };
+}
+
 export async function deleteTournament(tournamentId: string): Promise<void> {
-  await api(`/tournaments/${tournamentId}`, { method: "DELETE" });
+  try {
+    await api(`/tournaments/${tournamentId}`, { method: "DELETE" });
+  } catch (error) {
+    const message = error instanceof ApiError ? error.message : "Could not delete tournament";
+    redirect(`/tournaments/${tournamentId}?notice=${encodeURIComponent(message)}`);
+  }
   revalidatePath("/tournaments");
   redirect("/tournaments");
+}
+
+export async function updateTournament(
+  tournamentId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const startsAtRaw = text(data, "starts_at");
+  let startsAtIso: string | undefined;
+  if (startsAtRaw) {
+    const parsed = new Date(startsAtRaw);
+    if (Number.isNaN(parsed.getTime())) return { error: "Invalid start date/time" };
+    startsAtIso = parsed.toISOString();
+  }
+
+  const body: Record<string, unknown> = {
+    name: text(data, "name") || undefined,
+    venue: text(data, "venue") || null,
+    description: text(data, "description") || null,
+    status: text(data, "status") || undefined,
+  };
+  if (startsAtIso) body.starts_at = startsAtIso;
+
+  try {
+    await api(`/tournaments/${tournamentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/tournaments/${tournamentId}`);
+  revalidatePath("/tournaments");
+  return { message: "Tournament updated" };
+}
+
+export async function createManualMatch(
+  tournamentId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const homeId = text(data, "home_participant_id");
+  const awayId = text(data, "away_participant_id");
+  if (!homeId || !awayId) return { error: "Pick both participants" };
+  if (homeId === awayId) return { error: "Pick two different participants" };
+
+  try {
+    await api("/matches", {
+      method: "POST",
+      body: JSON.stringify({
+        tournament_id: tournamentId,
+        home_participant_id: homeId,
+        away_participant_id: awayId,
+        round: number(data, "round", 1),
+        round_name: text(data, "round_name") || "Challenge",
+        stage: text(data, "stage") || "league",
+        court: text(data, "court") || null,
+      }),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/tournaments/${tournamentId}`);
+  revalidatePath("/dashboard");
+  return { message: "Match added" };
+}
+
+export async function rescheduleMatch(
+  tournamentId: string,
+  matchId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const scheduledRaw = text(data, "scheduled_at");
+  const court = text(data, "court");
+  const body: Record<string, unknown> = {};
+  if (scheduledRaw) {
+    const parsed = new Date(scheduledRaw);
+    if (Number.isNaN(parsed.getTime())) return { error: "Invalid kickoff time" };
+    body.scheduled_at = parsed.toISOString();
+  }
+  if (court) body.court = court;
+  if (Object.keys(body).length === 0) return { error: "Provide a kickoff time or court" };
+
+  try {
+    await api(`/matches/${matchId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/tournaments/${tournamentId}`);
+  revalidatePath("/dashboard");
+  return { message: "Schedule saved" };
+}
+
+export async function deleteMatchAction(tournamentId: string, matchId: string): Promise<void> {
+  try {
+    await api(`/matches/${matchId}`, { method: "DELETE" });
+  } catch (error) {
+    const message = error instanceof ApiError ? error.message : "Could not delete match";
+    redirect(`/tournaments/${tournamentId}?notice=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/tournaments/${tournamentId}`);
+  revalidatePath("/dashboard");
+}
+
+export async function updateUser(userId: string, _: FormState, data: FormData): Promise<FormState> {
+  const body: Record<string, unknown> = {};
+  const name = text(data, "name");
+  const handle = text(data, "handle");
+  const role = text(data, "role");
+  if (name) body.name = name;
+  if (handle) body.handle = handle;
+  if (role) body.role = role;
+
+  try {
+    await api(`/users/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath("/players");
+  return { message: "Profile updated" };
 }

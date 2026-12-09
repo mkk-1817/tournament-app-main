@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from string import ascii_uppercase
 
-from app.models.common import Stage
-from app.services.formats import round_robin, single_elimination
+from app.models.common import Stage, TournamentFormat
+from app.services.formats import double_elimination, round_robin, single_elimination
 from app.services.formats.base import Participant, Plan, order_participants
 
 
@@ -36,6 +36,7 @@ def generate(
     legs: int = 1,
     seeding: str = "as_entered",
     third_place_match: bool = False,
+    knockout_format: str = TournamentFormat.single_elimination.value,
 ) -> list[Plan]:
     groups = split_groups(participants, groups_count, seeding)
     plans: list[Plan] = []
@@ -58,14 +59,23 @@ def generate(
     advance = min(advance_per_group, min((len(m) for m in groups.values()), default=0))
     sources = qualifier_sources(list(groups), advance)
     if len(sources) >= 2:
-        knockout = single_elimination.generate(
-            sources,
-            seeding="as_entered",
-            third_place_match=third_place_match,
-            stage=Stage.main,
-            ref_prefix="KO",
-            use_seed_slots=True,
-            round_offset=max_rounds,
-        )
+        if knockout_format == TournamentFormat.double_elimination.value:
+            knockout = double_elimination.generate(
+                sources,
+                seeding="as_entered",
+                use_seed_slots=True,
+                round_offset=max_rounds,
+                ref_prefix="KO",
+            )
+        else:
+            knockout = single_elimination.generate(
+                sources,
+                seeding="as_entered",
+                third_place_match=third_place_match,
+                stage=Stage.main,
+                ref_prefix="KO",
+                use_seed_slots=True,
+                round_offset=max_rounds,
+            )
         plans.extend(knockout)
     return plans

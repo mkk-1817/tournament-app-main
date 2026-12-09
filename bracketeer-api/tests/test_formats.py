@@ -179,3 +179,49 @@ def test_standings_counts_draws_and_byes():
     by_id = {row["participant_id"]: row for row in table}
     assert by_id["p1"]["draws"] == 1 and by_id["p1"]["points"] == 1
     assert by_id["p2"]["points"] == 4 and by_id["p2"]["played"] == 2
+
+
+def test_scoring_rejects_draw_in_knockout_stages():
+    try:
+        resolve_result({"home_score": 2, "away_score": 2}, "p1", "p2", {"allow_draw": True}, stage="main")
+    except ValueError as exc:
+        assert "knockout" in str(exc).lower()
+    else:
+        raise AssertionError("a draw in knockout should have been rejected")
+
+
+def test_scoring_rejects_tied_sets():
+    try:
+        resolve_result({"sets": [{"home": 21, "away": 21}]}, "p1", "p2", {"mode": "sets", "allow_draw": False})
+    except ValueError as exc:
+        assert "tie" in str(exc).lower()
+    else:
+        raise AssertionError("a tied set should have been rejected")
+
+
+def test_swiss_odd_field_gives_bye_to_lowest_seed():
+    plans = swiss.generate_round(entries(7), round_no=1, seeding="seeded")
+    bye = next(p for p in plans if p["status"] == "bye")
+    assert bye["home"]["participant_id"] == "p7"
+
+
+def test_swiss_backtracking_avoids_greedy_rematch():
+    field = entries(4)
+    # p1 already played p2 and p3, so only p1-p4 (leaving p2-p3) works.
+    # If p2-p3 was NOT played, greedy would pick p1-p4 fine; test where greedy fails:
+    # pool=[p1,p2,p3,p4]; p1 has played p2 (greedy picks p1-p3 -> leaves p2-p4).
+    # Make p2-p4 already played too! Greedy picks p1-p3 and forces p2-p4 rematch;
+    # backtracking picks p1-p4 and p2-p3 (0 rematches).
+    played = {("p1", "p2"), ("p2", "p4")}
+    plans = swiss.generate_round(field, round_no=3, played=played, ranked=["p1", "p2", "p3", "p4"])
+    pairs = {tuple(sorted((p["home"]["participant_id"], p["away"]["participant_id"]))) for p in plans}
+    assert pairs & played == set()
+    assert pairs == {("p1", "p4"), ("p2", "p3")}
+
+
+def test_groups_knockout_supports_double_elimination():
+    plans = groups_knockout.generate(
+        entries(8), groups_count=2, advance_per_group=2, knockout_format="double_elimination"
+    )
+    assert any(p["stage"] == "losers" for p in plans)
+    assert any(p["stage"] == "grand_final" for p in plans)

@@ -5,11 +5,11 @@
   "description": "Bracketeer - Tournament Management Engine & Web Application",
   "scripts": {
     "dev:web": "npm run dev --prefix bracketeer-web",
-    "dev:api": "cd bracketeer-api && ./venv/bin/uvicorn app.main:app --reload --port 8000",
+    "dev:api": "cd bracketeer-api && python -m uvicorn app.main:app --reload --port 8000",
     "lint:web": "npm run lint --prefix bracketeer-web",
     "typecheck:web": "npm run typecheck --prefix bracketeer-web",
     "test:web": "npm run test --prefix bracketeer-web",
-    "test:api": "cd bracketeer-api && ./venv/bin/pytest",
+    "test:api": "cd bracketeer-api && python -m pytest",
     "test": "npm run test:api && npm run test:web",
     "lint": "npm run lint:web"
   }

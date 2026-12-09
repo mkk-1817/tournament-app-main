@@ -13,8 +13,8 @@ class Side(ApiModel):
 
 
 class SetScore(ApiModel):
-    home: int
-    away: int
+    home: int = Field(ge=0)
+    away: int = Field(ge=0)
 
 
 class MatchOut(ApiModel):

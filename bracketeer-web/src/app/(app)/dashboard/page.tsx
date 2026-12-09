@@ -36,9 +36,11 @@ export default async function DashboardPage() {
           <p className="eyebrow">{formatDay(new Date().toISOString())}</p>
           <h1 className="mt-1 text-3xl font-extrabold uppercase">Hello, {user.name.split(" ")[0]}</h1>
         </div>
-        <Link href="/tournaments/new" className="btn btn-primary">
-          New tournament
-        </Link>
+        {user.role === "admin" || user.role === "organizer" ? (
+          <Link href="/tournaments/new" className="btn btn-primary">
+            New tournament
+          </Link>
+        ) : null}
       </header>
 
       <section className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">

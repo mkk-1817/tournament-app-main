@@ -29,3 +29,4 @@ class TeamOut(ApiModel):
     member_ids: list[str] = []
     color: str | None = None
     home_venue: str | None = None
+    created_by: str | None = None

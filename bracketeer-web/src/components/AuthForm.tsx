@@ -56,10 +56,7 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       ) : null}
 
       {state.error ? (
-        <p
-          className="rounded-md px-3 py-2 text-sm"
-          style={{ backgroundColor: "#fdeced", color: "var(--loss)" }}
-        >
+        <p className="rounded-md border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
           {state.error}
         </p>
       ) : null}

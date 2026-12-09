@@ -1,7 +1,7 @@
 import type { StandingRow } from "@/lib/types";
 
 const FORM_COLOR: Record<string, string> = {
-  W: "var(--ink)",
+  W: "var(--live)",
   D: "var(--hold)",
   L: "var(--loss)",
   B: "var(--muted)",

@@ -90,9 +90,12 @@ def generate(
         winner = home or away
         plan["status"] = MatchStatus.bye.value
         plan["winner_id"] = winner.get("pid")
-        if plan["next_ref"] and winner.get("pid"):
+        if plan["next_ref"]:
             nxt = by_ref[plan["next_ref"]]
-            nxt[plan["next_slot"]] = side(winner)
+            if winner.get("pid"):
+                nxt[plan["next_slot"]] = side(winner)
+            elif winner.get("source"):
+                nxt[plan["next_slot"]] = side(None, source=winner["source"])
 
     # placeholder labels for the later rounds
     for plan in plans:

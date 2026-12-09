@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.deps import Admin, CurrentUser
@@ -16,10 +18,11 @@ async def list_users(
 ) -> list[UserOut]:
     query: dict = {}
     if q:
+        escaped = re.escape(q)
         query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"handle": {"$regex": q, "$options": "i"}},
-            {"email": {"$regex": q, "$options": "i"}},
+            {"name": {"$regex": escaped, "$options": "i"}},
+            {"handle": {"$regex": escaped, "$options": "i"}},
+            {"email": {"$regex": escaped, "$options": "i"}},
         ]
     documents = await mongo.users().find(query).sort("name", 1).to_list(limit)
     return [UserOut(**serialize(d)) for d in documents]

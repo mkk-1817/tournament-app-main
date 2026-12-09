@@ -24,10 +24,29 @@ async def current_user(
     except jwt.PyJWTError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That token is not valid") from exc
 
-    user = await mongo.users().find_one({"_id": ObjectId(payload["sub"])})
+    sub = payload.get("sub")
+    if not sub or not ObjectId.is_valid(sub):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That token is not valid")
+
+    user = await mongo.users().find_one({"_id": ObjectId(sub)})
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That account no longer exists")
     return user
+
+
+def ensure_owner_or_admin(
+    owner_id: str | None,
+    actor: dict,
+    message: str = "You do not have permission to modify this resource",
+    extra_allowed_ids: tuple[str | None, ...] = (),
+) -> None:
+    """Allow admins, or the resource owner (plus any legacy unowned records where owner_id is None)."""
+    if actor.get("role") == Role.admin.value:
+        return
+    actor_id = str(actor["_id"])
+    if owner_id is None or owner_id == actor_id or actor_id in extra_allowed_ids:
+        return
+    raise HTTPException(status.HTTP_403_FORBIDDEN, message)
 
 
 async def require_organizer(user: Annotated[dict, Depends(current_user)]) -> dict:

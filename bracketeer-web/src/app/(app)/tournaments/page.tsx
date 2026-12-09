@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Empty } from "@/components/Empty";
 import { TournamentPill } from "@/components/StatusPill";
 import { apiSafe } from "@/lib/api";
+import { requireUser } from "@/lib/session";
 import type { Sport, Tournament, TournamentStatus } from "@/lib/types";
 import { FORMAT_LABELS, formatDay } from "@/lib/ui";
 
@@ -16,14 +17,30 @@ const FILTERS: { key: string; label: string }[] = [
 export default async function TournamentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; sport?: string; q?: string }>;
 }) {
-  const { status } = await searchParams;
+  const { status, sport, q } = await searchParams;
+  const user = await requireUser();
+  const canCreate = user.role === "admin" || user.role === "organizer";
+  const query = new URLSearchParams({ limit: "100" });
+  if (status) query.set("status", status);
+  if (sport) query.set("sport", sport);
+  if (q) query.set("q", q);
+
   const [tournaments, sports] = await Promise.all([
-    apiSafe<Tournament[]>(`/tournaments?limit=100${status ? `&status=${status}` : ""}`),
+    apiSafe<Tournament[]>(`/tournaments?${query.toString()}`),
     apiSafe<Sport[]>("/sports"),
   ]);
-  const sportOf = new Map((sports ?? []).map((sport) => [sport.key, sport]));
+  const sportOf = new Map((sports ?? []).map((item) => [item.key, item]));
+
+  const buildFilterHref = (nextStatus: string) => {
+    const next = new URLSearchParams();
+    if (nextStatus) next.set("status", nextStatus);
+    if (sport) next.set("sport", sport);
+    if (q) next.set("q", q);
+    const qs = next.toString();
+    return qs ? `/tournaments?${qs}` : "/tournaments";
+  };
 
   return (
     <div className="space-y-6">
@@ -32,27 +49,49 @@ export default async function TournamentsPage({
           <p className="eyebrow">Everything you are running</p>
           <h1 className="mt-1 text-3xl font-extrabold uppercase">Tournaments</h1>
         </div>
-        <Link href="/tournaments/new" className="btn btn-primary">
-          New tournament
-        </Link>
+        {canCreate ? (
+          <Link href="/tournaments/new" className="btn btn-primary">
+            New tournament
+          </Link>
+        ) : null}
       </header>
 
-      <nav className="flex gap-2">
-        {FILTERS.map((filter) => (
-          <Link
-            key={filter.label}
-            href={filter.key ? `/tournaments?status=${filter.key}` : "/tournaments"}
-            className="rounded-md border px-3 py-1.5 text-sm font-medium transition"
-            style={{
-              borderColor: (status ?? "") === filter.key ? "var(--ink)" : "var(--line)",
-              backgroundColor: (status ?? "") === filter.key ? "var(--ink)" : "var(--surface)",
-              color: (status ?? "") === filter.key ? "#fff" : "var(--muted)",
-            }}
-          >
-            {filter.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav className="flex flex-wrap gap-2">
+          {FILTERS.map((filter) => {
+            const active = (status ?? "") === filter.key;
+            return (
+              <Link
+                key={filter.label}
+                href={buildFilterHref(filter.key)}
+                className={`rounded-md border px-3 py-1.5 text-sm font-medium transition ${
+                  active
+                    ? "border-indigo-500 bg-indigo-600 text-white"
+                    : "border-line bg-surface text-muted hover:text-ink"
+                }`}
+              >
+                {filter.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <form className="flex flex-wrap gap-2">
+          {status ? <input type="hidden" name="status" value={status} /> : null}
+          <select name="sport" defaultValue={sport ?? ""} className="field w-40">
+            <option value="">All sports</option>
+            {(sports ?? []).map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <input name="q" defaultValue={q ?? ""} className="field w-48" placeholder="Search tournaments" />
+          <button type="submit" className="btn btn-ghost">
+            Filter
+          </button>
+        </form>
+      </div>
 
       {tournaments && tournaments.length > 0 ? (
         <div className="card overflow-hidden">
@@ -60,7 +99,7 @@ export default async function TournamentsPage({
             <Link
               key={tournament.id}
               href={`/tournaments/${tournament.id}`}
-              className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-4 transition last:border-0 hover:bg-paper"
+              className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-4 transition last:border-0 hover:bg-slate-800/50"
             >
               <div className="min-w-56 flex-1">
                 <h2 className="font-bold">{tournament.name}</h2>

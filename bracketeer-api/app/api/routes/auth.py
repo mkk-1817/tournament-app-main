@@ -20,11 +20,15 @@ def avatar_color(seed: str) -> str:
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("10/minute")
 async def register(request: Request, payload: UserCreate) -> TokenResponse:
+    role = payload.role.value if isinstance(payload.role, Role) else str(payload.role)
+    if role not in {Role.organizer.value, Role.player.value}:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Self-registration is limited to player or organizer roles")
+
     document = {
         "name": payload.name.strip(),
         "email": payload.email.lower(),
         "handle": (payload.handle or payload.email.split("@")[0]).lower(),
-        "role": payload.role.value if isinstance(payload.role, Role) else payload.role,
+        "role": role,
         "password_hash": hash_password(payload.password),
         "avatar_color": avatar_color(payload.email),
         "created_at": now(),

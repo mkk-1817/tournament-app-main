@@ -40,6 +40,7 @@ export type Team = {
   member_ids: string[];
   color?: string | null;
   home_venue?: string | null;
+  created_by?: string | null;
 };
 
 export type TournamentFormat =
@@ -125,6 +126,10 @@ export type Match = {
   court?: string | null;
   scheduled_at?: string | null;
   completed_at?: string | null;
+  next_match_id?: string | null;
+  next_slot?: string | null;
+  loser_next_match_id?: string | null;
+  loser_next_slot?: string | null;
 };
 
 export type StandingRow = {

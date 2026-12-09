@@ -6,6 +6,7 @@ services:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+      - ./bracketeer-api/scripts/init_mongo.js:/docker-entrypoint-initdb.d/init_mongo.js:ro
     environment:
       MONGO_INITDB_DATABASE: bracketeer
     healthcheck:
@@ -42,8 +43,10 @@ services:
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
+      API_URL: http://api:8000/api/v1
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
       NEXT_PUBLIC_WS_BASE: ws://localhost:8000/api/v1
+      COOKIE_SECURE: "false"
 
 volumes:
   mongo_data:

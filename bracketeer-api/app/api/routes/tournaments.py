@@ -1,9 +1,11 @@
+import re
 from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.core.deps import CurrentUser
+from app.api.routes.ws import ws_manager
+from app.core.deps import Organizer, ensure_owner_or_admin
 from app.db import mongo
 from app.models.common import (
     MatchStatus,
@@ -70,13 +72,13 @@ async def list_tournaments(
     if status_filter:
         query["status"] = status_filter
     if q:
-        query["name"] = {"$regex": q, "$options": "i"}
+        query["name"] = {"$regex": re.escape(q), "$options": "i"}
     documents = await mongo.tournaments().find(query).sort("created_at", -1).skip(skip).to_list(limit)
     return [TournamentOut(**serialize(d)) for d in documents]
 
 
 @router.post("", response_model=TournamentOut, status_code=status.HTTP_201_CREATED)
-async def create_tournament(payload: TournamentCreate, user: CurrentUser) -> TournamentOut:
+async def create_tournament(payload: TournamentCreate, user: Organizer) -> TournamentOut:
     sport = await mongo.sports().find_one({"key": payload.sport_key})
     if not sport:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"No sport called {payload.sport_key}")
@@ -102,8 +104,13 @@ async def get_tournament(tournament_id: str) -> TournamentOut:
 
 
 @router.patch("/{tournament_id}", response_model=TournamentOut)
-async def update_tournament(tournament_id: str, payload: TournamentUpdate, _: CurrentUser) -> TournamentOut:
+async def update_tournament(tournament_id: str, payload: TournamentUpdate, actor: Organizer) -> TournamentOut:
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to edit this tournament",
+    )
     changes = payload.model_dump(exclude_none=True)
     if not changes:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nothing to update")
@@ -115,8 +122,13 @@ async def update_tournament(tournament_id: str, payload: TournamentUpdate, _: Cu
 
 
 @router.put("/{tournament_id}/participants", response_model=TournamentOut)
-async def set_participants(tournament_id: str, payload: ParticipantsUpdate, _: CurrentUser) -> TournamentOut:
+async def set_participants(tournament_id: str, payload: ParticipantsUpdate, actor: Organizer) -> TournamentOut:
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to edit this tournament",
+    )
     guard_locked(tournament)
     existing = {p["name"].strip().lower(): p.get("pid") for p in tournament.get("participants", [])}
     participants = []
@@ -135,8 +147,13 @@ async def set_participants(tournament_id: str, payload: ParticipantsUpdate, _: C
 
 
 @router.post("/{tournament_id}/fixtures", response_model=list[MatchOut], status_code=status.HTTP_201_CREATED)
-async def generate_fixtures(tournament_id: str, _: CurrentUser) -> list[MatchOut]:
+async def generate_fixtures(tournament_id: str, actor: Organizer) -> list[MatchOut]:
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to draw fixtures for this tournament",
+    )
     if await mongo.matches().count_documents({"tournament_id": tournament["_id"]}):
         raise HTTPException(status.HTTP_409_CONFLICT, "Fixtures already exist. Reset them first.")
     if len(tournament.get("participants", [])) < 2:
@@ -154,17 +171,24 @@ async def generate_fixtures(tournament_id: str, _: CurrentUser) -> list[MatchOut
             "updated_at": now(),
         }},
     )
+    await ws_manager.broadcast(str(tournament["_id"]), {"event": "fixtures_updated"})
     return await list_matches(tournament_id)
 
 
 @router.delete("/{tournament_id}/fixtures", status_code=status.HTTP_204_NO_CONTENT)
-async def reset_fixtures(tournament_id: str, _: CurrentUser) -> None:
+async def reset_fixtures(tournament_id: str, actor: Organizer) -> None:
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to reset fixtures for this tournament",
+    )
     await service.clear_fixtures(tournament["_id"])
     await mongo.tournaments().update_one(
         {"_id": tournament["_id"]},
         {"$set": {"status": TournamentStatus.draft.value, "updated_at": now()}},
     )
+    await ws_manager.broadcast(str(tournament["_id"]), {"event": "fixtures_updated"})
 
 
 @router.get("/{tournament_id}/matches", response_model=list[MatchOut])
@@ -204,9 +228,14 @@ async def get_standings(tournament_id: str) -> list[StandingRow]:
 
 
 @router.post("/{tournament_id}/rounds", response_model=list[MatchOut], status_code=status.HTTP_201_CREATED)
-async def next_swiss_round(tournament_id: str, _: CurrentUser) -> list[MatchOut]:
+async def next_swiss_round(tournament_id: str, actor: Organizer) -> list[MatchOut]:
     """Pair the next Swiss round from the current table."""
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to pair rounds for this tournament",
+    )
     if tournament["format"] != TournamentFormat.swiss.value:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only Swiss tournaments pair round by round")
 
@@ -243,13 +272,19 @@ async def next_swiss_round(tournament_id: str, _: CurrentUser) -> list[MatchOut]
     )
     service.schedule_plans(plans, tournament)
     await service.store_plans(tournament, plans)
+    await ws_manager.broadcast(str(tournament["_id"]), {"event": "fixtures_updated"})
     return await list_matches(tournament_id)
 
 
 @router.post("/{tournament_id}/promote", response_model=list[MatchOut])
-async def promote_group_winners(tournament_id: str, _: CurrentUser) -> list[MatchOut]:
+async def promote_group_winners(tournament_id: str, actor: Organizer) -> list[MatchOut]:
     """Seat the group qualifiers into the knockout bracket."""
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to promote qualifiers for this tournament",
+    )
     if tournament["format"] != TournamentFormat.groups_knockout.value:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This tournament has no group stage")
 
@@ -272,15 +307,29 @@ async def promote_group_winners(tournament_id: str, _: CurrentUser) -> list[Matc
         tiebreakers=profile.get("tiebreakers"),
         grouped=True,
     )
-    sources = standings_service.qualifiers(table, tournament["config"].get("advance_per_group", 2))
+    group_sizes: dict[str, int] = {}
+    for row in table:
+        if row.get("group"):
+            group_sizes[row["group"]] = group_sizes.get(row["group"], 0) + 1
+    advance = min(
+        tournament["config"].get("advance_per_group", 2),
+        min(group_sizes.values(), default=0),
+    )
+    sources = standings_service.qualifiers(table, advance)
     index = {p["pid"]: p for p in tournament["participants"]}
     mapping = {source: index[pid] for source, pid in sources.items() if pid in index}
     await progression.seat_participants(mongo.matches(), tournament["_id"], mapping)
+    await ws_manager.broadcast(str(tournament["_id"]), {"event": "fixtures_updated"})
     return await list_matches(tournament_id)
 
 
 @router.delete("/{tournament_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_tournament(tournament_id: str, _: CurrentUser) -> None:
+async def delete_tournament(tournament_id: str, actor: Organizer) -> None:
     tournament = await load(tournament_id)
+    ensure_owner_or_admin(
+        tournament.get("created_by"),
+        actor,
+        "You do not have permission to delete this tournament",
+    )
     await mongo.matches().delete_many({"tournament_id": tournament["_id"]})
     await mongo.tournaments().delete_one({"_id": tournament["_id"]})

@@ -1,5 +1,7 @@
 import { Empty } from "@/components/Empty";
+import { PlayerEditDialog } from "@/components/PlayerEditDialog";
 import { apiSafe } from "@/lib/api";
+import { requireUser } from "@/lib/session";
 import type { Team, User } from "@/lib/types";
 import { initials } from "@/lib/ui";
 
@@ -9,6 +11,7 @@ export default async function PlayersPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
+  const current = await requireUser();
   const [players, teams] = await Promise.all([
     apiSafe<User[]>(`/users?limit=300${q ? `&q=${encodeURIComponent(q)}` : ""}`),
     apiSafe<Team[]>("/teams?limit=300"),
@@ -38,24 +41,30 @@ export default async function PlayersPage({
 
       {players && players.length > 0 ? (
         <div className="card overflow-hidden">
-          {players.map((player) => (
-            <div key={player.id} className="flex items-center gap-4 border-b border-line px-4 py-3 last:border-0">
-              <span
-                className="grid h-9 w-9 place-items-center rounded-full font-mono text-xs font-bold text-white"
-                style={{ backgroundColor: player.avatar_color ?? "var(--mark)" }}
-              >
-                {initials(player.name)}
-              </span>
-              <div className="min-w-40 flex-1">
-                <p className="font-medium">{player.name}</p>
-                <p className="text-xs text-muted">{player.email}</p>
+          {players.map((player) => {
+            const canEdit = current.role === "admin" || current.id === player.id;
+            return (
+              <div key={player.id} className="flex items-center gap-4 border-b border-line px-4 py-3 last:border-0">
+                <span
+                  className="grid h-9 w-9 place-items-center rounded-full font-mono text-xs font-bold text-white"
+                  style={{ backgroundColor: player.avatar_color ?? "var(--mark)" }}
+                >
+                  {initials(player.name)}
+                </span>
+                <div className="min-w-40 flex-1">
+                  <p className="font-medium">{player.name}</p>
+                  <p className="text-xs text-muted">{player.email}</p>
+                </div>
+                <p className="hidden flex-1 text-sm text-muted sm:block">
+                  {teamsOf.get(player.id)?.join(", ") ?? "No team yet"}
+                </p>
+                <span className="pill">{player.role}</span>
+                {canEdit ? (
+                  <PlayerEditDialog player={player} isAdmin={current.role === "admin"} />
+                ) : null}
               </div>
-              <p className="hidden flex-1 text-sm text-muted sm:block">
-                {teamsOf.get(player.id)?.join(", ") ?? "No team yet"}
-              </p>
-              <span className="pill">{player.role}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <Empty

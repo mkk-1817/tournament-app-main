@@ -48,6 +48,7 @@ def generate_fixtures(fmt: str, participants: list[Participant], config: dict) -
             legs=config.get("legs", 1),
             seeding=seeding,
             third_place_match=config.get("third_place_match", False),
+            knockout_format=config.get("knockout_format", TournamentFormat.single_elimination.value),
         )
 
     if fmt == TournamentFormat.ladder.value:

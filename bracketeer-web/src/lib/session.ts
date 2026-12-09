@@ -17,10 +17,17 @@ export async function requireUser(): Promise<User> {
 }
 
 export async function setToken(token: string): Promise<void> {
+  const secure =
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === "true"
+      : process.env.NODE_ENV === "production" &&
+        !(process.env.NEXT_PUBLIC_API_URL ?? "").startsWith("http://localhost") &&
+        !(process.env.NEXT_PUBLIC_API_URL ?? "").startsWith("http://127.0.0.1");
+
   (await cookies()).set(TOKEN_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure,
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });

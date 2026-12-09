@@ -36,18 +36,23 @@ export function TournamentForm({
   }, [entryType, players, sportKey, teams]);
 
   const chosen = new Set(entries.map((entry) => entry.ref_id ?? entry.name));
+  const chosenNames = new Set(entries.map((entry) => entry.name.trim().toLowerCase()));
 
   function toggle(id: string, name: string) {
-    setEntries((current) =>
-      current.some((entry) => entry.ref_id === id)
-        ? current.filter((entry) => entry.ref_id !== id)
-        : [...current, { ref_id: id, type: entryType, name }],
-    );
+    setEntries((current) => {
+      if (current.some((entry) => entry.ref_id === id)) {
+        return current.filter((entry) => entry.ref_id !== id);
+      }
+      if (current.some((entry) => entry.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+        return current;
+      }
+      return [...current, { ref_id: id, type: entryType, name }];
+    });
   }
 
   function addGuest() {
     const name = guest.trim();
-    if (!name || chosen.has(name)) return;
+    if (!name || chosenNames.has(name.toLowerCase())) return;
     setEntries((current) => [...current, { ref_id: null, type: entryType, name }]);
     setGuest("");
   }
@@ -85,14 +90,20 @@ export function TournamentForm({
 
             <label className="block">
               <span className="label">Sport</span>
-              <select className="field" value={sportKey} onChange={(event) => changeSport(event.target.value)}>
-                {sports.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.icon ? `${item.icon} ` : ""}
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+              {sports.length === 0 ? (
+                <p className="rounded-md border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+                  No sports loaded. Ensure the API and database are seeded.
+                </p>
+              ) : (
+                <select className="field" value={sportKey} onChange={(event) => changeSport(event.target.value)}>
+                  {sports.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.icon ? `${item.icon} ` : ""}
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </label>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -124,7 +135,7 @@ export function TournamentForm({
                 className="rounded-md border p-3 text-left transition"
                 style={{
                   borderColor: format === option ? "var(--mark)" : "var(--line)",
-                  backgroundColor: format === option ? "#f2f3fe" : "var(--surface)",
+                  backgroundColor: format === option ? "rgba(99, 102, 241, 0.16)" : "var(--surface)",
                 }}
               >
                 <span className="block text-sm font-semibold">{FORMAT_LABELS[option]}</span>
@@ -149,6 +160,13 @@ export function TournamentForm({
                 <label className="block">
                   <span className="label">Qualify per group</span>
                   <input type="number" name="advance_per_group" min={1} max={8} defaultValue={2} className="field" />
+                </label>
+                <label className="block">
+                  <span className="label">Knockout bracket</span>
+                  <select name="knockout_format" className="field" defaultValue="single_elimination">
+                    <option value="single_elimination">Single elimination</option>
+                    <option value="double_elimination">Double elimination</option>
+                  </select>
                 </label>
               </>
             ) : null}
@@ -242,7 +260,7 @@ export function TournamentForm({
             options.map((option) => (
               <label
                 key={option.id}
-                className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-paper"
+                className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-slate-800/50"
               >
                 <input
                   type="checkbox"
@@ -297,15 +315,16 @@ export function TournamentForm({
         </div>
 
         {state.error ? (
-          <p
-            className="mt-4 rounded-md px-3 py-2 text-sm"
-            style={{ backgroundColor: "#fdeced", color: "var(--loss)" }}
-          >
+          <p className="mt-4 rounded-md border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
             {state.error}
           </p>
         ) : null}
 
-        <button type="submit" className="btn btn-primary mt-4 w-full" disabled={pending || entries.length < 2}>
+        <button
+          type="submit"
+          className="btn btn-primary mt-4 w-full"
+          disabled={pending || entries.length < 2 || !sportKey}
+        >
           {pending ? "Creating…" : "Create tournament"}
         </button>
         <p className="mt-2 text-center text-xs text-muted">

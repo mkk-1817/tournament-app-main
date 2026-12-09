@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import EmailStr, Field
 
 from app.models.common import ApiModel, Role
@@ -8,7 +10,7 @@ class UserCreate(ApiModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     handle: str | None = Field(default=None, max_length=30)
-    role: Role = Role.player
+    role: Literal["organizer", "player"] = "player"
 
 
 class UserUpdate(ApiModel):

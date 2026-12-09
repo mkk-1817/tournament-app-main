@@ -110,17 +110,31 @@ export function ScoreDialog({
             </div>
           )}
 
-          <label className="block">
-            <span className="label">Walkover</span>
-            <select name="walkover_winner" className="field" defaultValue="">
-              <option value="">Nobody, the match was played</option>
-              <option value={match.home.participant_id ?? ""}>{match.home.name} advances</option>
-              <option value={match.away.participant_id ?? ""}>{match.away.name} advances</option>
-            </select>
-          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Match state</span>
+              <select
+                name="status"
+                className="field"
+                defaultValue={match.status === "live" ? "live" : "completed"}
+              >
+                <option value="completed">Final result</option>
+                <option value="live">Live (in progress)</option>
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="label">Walkover</span>
+              <select name="walkover_winner" className="field" defaultValue="">
+                <option value="">Nobody, the match was played</option>
+                <option value={match.home.participant_id ?? ""}>{match.home.name} advances</option>
+                <option value={match.away.participant_id ?? ""}>{match.away.name} advances</option>
+              </select>
+            </label>
+          </div>
 
           {state.error ? (
-            <p className="rounded-md px-3 py-2 text-sm" style={{ backgroundColor: "#fdeced", color: "var(--loss)" }}>
+            <p className="rounded-md border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
               {state.error}
             </p>
           ) : null}

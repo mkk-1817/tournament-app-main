@@ -48,7 +48,7 @@ export function TeamForm({ sports, players }: { sports: Sport[]; players: User[]
         <span className="label">Players</span>
         <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-line p-2">
           {players.map((player) => (
-            <label key={player.id} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1 text-sm hover:bg-paper">
+            <label key={player.id} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1 text-sm hover:bg-slate-800/50">
               <input type="checkbox" name="member_ids" value={player.id} className="h-4 w-4" />
               {player.name}
               <span className="ml-auto font-mono text-[11px] text-muted">{player.handle}</span>
@@ -58,7 +58,7 @@ export function TeamForm({ sports, players }: { sports: Sport[]; players: User[]
       </div>
 
       {state.error ? (
-        <p className="rounded-md px-3 py-2 text-sm" style={{ backgroundColor: "#fdeced", color: "var(--loss)" }}>
+        <p className="rounded-md border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
           {state.error}
         </p>
       ) : null}

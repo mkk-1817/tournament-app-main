@@ -71,6 +71,18 @@ class TournamentUpdate(ApiModel):
 class ParticipantsUpdate(ApiModel):
     participants: list[Participant]
 
+    @field_validator("participants")
+    @classmethod
+    def unique_names(cls, value: list[Participant]) -> list[Participant]:
+        names = [p.name.strip().lower() for p in value]
+        if len(names) != len(set(names)):
+            raise ValueError("Participant names must be unique within a tournament")
+        return value
+
+
+class ParticipantOut(Participant):
+    pid: str | None = None
+
 
 class TournamentOut(ApiModel):
     id: str
@@ -84,7 +96,7 @@ class TournamentOut(ApiModel):
     venue: str | None = None
     starts_at: datetime | None = None
     config: TournamentConfig
-    participants: list[Participant]
+    participants: list[ParticipantOut]
     created_by: str | None = None
     created_at: datetime | None = None
 
